@@ -37,6 +37,8 @@
 #include <ranges>
 #include <utility>
 
+#include "i18n.hpp"
+
 namespace dusk::ui {
 namespace {
 
@@ -116,6 +118,7 @@ bool initialize() noexcept {
     load_font("MaterialSymbolsRounded-Regular.ttf");
     load_font("NotoMono-Regular.ttf");
 
+    i18n::install();
     register_icon_texture_provider();
     register_mod_texture_provider();
     register_remote_texture_provider();
@@ -590,7 +593,7 @@ Rml::Element* append_text(Rml::Element* parent, const Rml::String& text) noexcep
     if (doc == nullptr) {
         return nullptr;
     }
-    return parent->AppendChild(doc->CreateTextNode(text));
+    return parent->AppendChild(doc->CreateTextNode(i18n::tr(text)));
 }
 
 Rml::Element* append_text_element(
@@ -616,7 +619,7 @@ void set_text_content(Rml::Element* parent, const Rml::String& text) noexcept {
     if (!text.empty() && parent->GetNumChildren() == 1) {
         if (auto* element = dynamic_cast<Rml::ElementText*>(parent->GetFirstChild())) {
             // RmlUi only dirties layout when the node's text changes.
-            element->SetText(text);
+            element->SetText(i18n::tr(text));
             return;
         }
     }
