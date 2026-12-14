@@ -23,7 +23,6 @@ Status: boots and plays in handheld and docked. Tested on one console; expect ro
 **Build**
 - `switch2-release` preset and toolchain file (`platforms/switch/cmake/Switch2Ounce.cmake`): libounce instead of
   libnx, the `portlibs/switch2` libraries, `__SWITCH2__` / `DUSK_SWITCH2` / `NINTENDO_SWITCH2` defined, Cortex-A78C.
-- App name *Zelda: Twilight Princess*, author *Pyro1992* (NACP), so it does not collide with the Switch 1 build.
 
 **Renderer (deko3d → drako3d)** — in the [`extern/aurora`](https://github.com/Pyro1992/aurora-aleks-nx/tree/switch2) submodule, branch `switch2`
 - drako3d (libounce) through a `deko3d.h` shim; same API, Switch 2 GPU.
