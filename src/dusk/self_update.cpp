@@ -37,12 +37,23 @@ namespace {
 constexpr borealis::Log UpdLog{"dusk::update"};
 
 // The port's own releases (not upstream's: AppInfo still names those for everything else).
+#ifdef __SWITCH2__
+// Switch 2 build: its own releases. Alex's are Switch 1 NROs and would replace this one with a build
+// that does not run here.
+constexpr borealis::AppInfo kPortRelease{
+    .orgName = "Pyro1992",
+    .appName = "Dusklight",
+    .githubOwner = "Pyro1992",
+    .githubRepo = "Dusklight-NX2",
+};
+#else
 constexpr borealis::AppInfo kPortRelease{
     .orgName = "Aleks",
     .appName = "Dusklight",
     .githubOwner = "Alexgg1014",
     .githubRepo = "The-Legend-of-Zelda-Twilight-Princess-Alek-s-Ultimate-NX-Edition",
 };
+#endif
 constexpr const char* kResultFile = "sdmc:/switch/dusklight/update-result.txt";
 constexpr const char* kPendingFile = "sdmc:/switch/dusklight/update-pending.txt";  // 1.1.2: apply_pending_at_boot
 constexpr std::uint64_t kSpaceMargin = 32ull << 20;
