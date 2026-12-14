@@ -50,6 +50,12 @@ Status: boots and plays in handheld and docked. Tested on one console; expect ro
 - *Full*: also FPS and frame time, CPU/GPU/RAM clocks, SoC and board temperature, fan, battery, memory.
   Values the console does not report show *n/a*.
 
+**German menu**
+- With the game language set to German, the Dusklight menus are German too (settings, launcher, saves, mods,
+  updates, notifications; about 980 texts). The developer diagnostics and editor stay English.
+- Translations live in `tools/i18n/de.json`; `python3 tools/i18n/gen.py src/dusk/ui/i18n_de.inc` regenerates the
+  table. The hook is RmlUi's `TranslateString` (Aurora) plus Dusk's own text helpers.
+
 **Native mods on kaiHEN**
 - The ELF mod loader and hooks use kaiHEN's code-memory commands (`MapJitCode`, `MapJitAlias`, `PublishJitAlias`,
   `MapJitImage`, `WriteCode`) instead of the Switch 1 process-memory SVCs (`platforms/switch/source/kaihen_code_switch2.c`).
