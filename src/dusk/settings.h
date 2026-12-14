@@ -245,6 +245,8 @@ struct UserSettings {
         ConfigVar<bool> lockAspectRatio;
         ConfigVar<bool> enableFpsOverlay;
         ConfigVar<int> fpsOverlayCorner;
+        ConfigVar<int> perfOverlay;        // (switch2) perf_overlay.hpp: 0 off, 1 display, 2 full
+        ConfigVar<int> perfOverlayCorner;  // 0-3 as fpsOverlayCorner
         ConfigVar<int> maxFrameRate;
         ConfigVar<bool> rememberWindowSize;
         ConfigVar<int> lastWindowWidth;

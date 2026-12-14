@@ -26,6 +26,8 @@ UserSettings g_userSettings = {
         .lockAspectRatio {"video.lockAspectRatio", false},
         .enableFpsOverlay {"game.enableFpsOverlay", false},
         .fpsOverlayCorner {"game.fpsOverlayCorner", 0},
+        .perfOverlay {"game.perfOverlay", 0},
+        .perfOverlayCorner {"game.perfOverlayCorner", 0},
         .maxFrameRate {"video.maxFrameRate", 240},
         .rememberWindowSize {"video.rememberWindowSize", false},
         .lastWindowWidth {"video.lastWindowWidth", 0},
@@ -381,6 +383,8 @@ void registerSettings() {
     Register(g_userSettings.video.lockAspectRatio);
     Register(g_userSettings.video.enableFpsOverlay);
     Register(g_userSettings.video.fpsOverlayCorner);
+    Register(g_userSettings.video.perfOverlay);
+    Register(g_userSettings.video.perfOverlayCorner);
     Register(g_userSettings.video.maxFrameRate);
     Register(g_userSettings.video.rememberWindowSize);
     Register(g_userSettings.video.lastWindowWidth);

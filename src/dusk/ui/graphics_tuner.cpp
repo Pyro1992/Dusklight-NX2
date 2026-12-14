@@ -83,6 +83,10 @@ Rml::String format_switch_resolution(int index) {
     const int value = respol::kCarouselValues[index];
     const int stored = getSettings().game.internalResolutionScale.getValue();
     Rml::String text = value == 0 ? Rml::String("Auto") : fmt::format("{}p", ladder::exact_height(value));
+#if defined(__SWITCH2__)
+    if (ladder::exact_height(value) == 2160) text += " (4K TV, 60 Hz, experimental)";
+    else if (ladder::exact_height(value) == 1440) text += " (4K TV, 60 Hz)";
+#endif
     if (index != switch_resolution_index(stored)) {
         return text;  // a neighbor, not the current selection
     }

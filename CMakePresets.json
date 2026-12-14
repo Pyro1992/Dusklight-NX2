@@ -649,6 +649,27 @@
       "cacheVariables": {
         "VCPKG_TARGET_TRIPLET": "arm64-windows"
       }
+    },
+    {
+      "name": "switch2-release",
+      "displayName": "Switch 2 release (libounce)",
+      "inherits": [
+        "switch-devkitA64-release-h37"
+      ],
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "cacheVariables": {
+        "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/platforms/switch/cmake/Switch2Ounce.cmake",
+        "NAGA_VULKAN_ROOT": "$env{DEVKITPRO}/portlibs/switch2",
+        "DUSK_EXTRA_PORTLIBS": "${sourceDir}/../deps/prefix",
+        "ALEKS2_DEKO3D": {
+          "type": "BOOL",
+          "value": true
+        },
+        "ALEKS2_DEKO3D_SWITCHWAKER_DIR": "${sourceDir}/../switchwaker",
+        "ALEKS2_STATIC_MODS": "luau_runtime;cosmetics",
+        "ALEKS2_BUILD_TAG": "switch2",
+        "ALEKS2_DKSH_CACHE": "${sourceDir}/platforms/switch2/initial_dksh_cache_switch2.bin"
+      }
     }
   ],
   "buildPresets": [
@@ -911,6 +932,10 @@
       "targets": [
         "install"
       ]
+    },
+    {
+      "name": "switch2-release",
+      "configurePreset": "switch2-release"
     }
   ]
 }

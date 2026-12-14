@@ -535,7 +535,7 @@ if (DUSK_PLATFORM_SWITCH)
     # aleks2 (companion): libnx touchscreen -> companion, and the legacy line
     # logger. They live here rather than in dusk_switch_runtime because they
     # need the aurora/webgpu and borealis headers the game TUs already have.
-    target_sources(dusk_internal PRIVATE src/dusk/dev_mode.cpp src/dusk/switch_touch.cpp src/dusk/switch_jit.cpp src/dusk/switch_log.cpp src/dusk/dynres.cpp src/dusk/session_log.cpp src/dusk/switch_net.cpp src/dusk/switch_mod_libc.cpp src/dusk/switch_mod_libstdcxx.cpp
+    target_sources(dusk_internal PRIVATE src/dusk/dev_mode.cpp src/dusk/switch_touch.cpp src/dusk/switch_jit.cpp src/dusk/switch_log.cpp src/dusk/dynres.cpp src/dusk/session_log.cpp src/dusk/perf_overlay.cpp src/dusk/switch_net.cpp src/dusk/switch_mod_libc.cpp src/dusk/switch_mod_libstdcxx.cpp
             src/dusk/benchmark.cpp src/dusk/benchmark_report.cpp
             src/dusk/shader_prep.cpp src/dusk/fifo_report.cpp src/dusk/perf_tour.cpp src/dusk/director.cpp src/dusk/sampler.cpp src/dusk/texrep_report.cpp src/dusk/hd_rumble.cpp src/dusk/gpu_boost.cpp src/dusk/suspend_clock.cpp src/dusk/pgo_dump.cpp
             src/dusk/shader_warmup.cpp src/dusk/shader_warmup_runtime.cpp

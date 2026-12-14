@@ -312,6 +312,30 @@ fps[open] {
     display: block;
 }
 
+/* (switch2) the performance overlay (perf_overlay.hpp) */
+perf {
+    display: none;
+    position: absolute;
+    z-index: 99;
+    font-size: var(--font-size-md);
+    padding: 6dp var(--space-md);
+    border-width: 1dp;
+    border-color: var(--color-border);
+    border-radius: var(--radius-control);
+    background-color: rgba(var(--color-surface-rgb), 80%);
+    pointer-events: none;
+    white-space: pre;
+}
+
+perf[open] {
+    display: block;
+}
+
+perf[corner=tl] { top: 12dp; left: 12dp; }
+perf[corner=tr] { top: 12dp; right: 12dp; }
+perf[corner=bl] { bottom: 12dp; left: 12dp; }
+perf[corner=br] { bottom: 12dp; right: 12dp; }
+
 fps[corner=tl] {
     top: 12dp;
     left: 12dp;

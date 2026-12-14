@@ -279,9 +279,14 @@ void tick() {
     static unsigned s_applied = 0;
     static unsigned s_mode = 0;
     // V1-rc16: vsync_relaxed (perf_core.hpp). Only where the cap is the panel's 60 or less: above it nothing would pace.
+#ifdef __SWITCH2__
+    // Switch 2: VI2 paces the frames (nwindowSetFrameRates below), so no swap interval 0 with a sleep.
+    const bool relaxed = false;
+#else
     const bool relaxed = g_lab.vsyncRelaxed && g_lab.swapInterval == 0 &&
                          getSettings().game.enableFrameInterpolation.getValue() == FrameInterpMode::Capped &&
                          getSettings().video.maxFrameRate.getValue() <= 60;
+#endif
     const unsigned mode = g_lab.swapInterval != 0 ? g_lab.swapInterval
                           : getSettings().game.enableFrameInterpolation.getValue() == FrameInterpMode::Off ? 2u
                                                                                                          : 4u;
@@ -295,9 +300,51 @@ void tick() {
         const unsigned want = mode == 3 ? g_swapGovernor.current()
                               : mode == 4 ? (game_clock::interpolation_stalled() ? 2u : relaxed ? 0u : 1u)
                                           : mode;
+#ifdef __SWITCH2__
+        // Switch 2: the display can run at 120 Hz (handheld) and with VRR. Interpolating, ask VI2 for the
+        // frame-rate cap (0 = every refresh at the display's highest rate); otherwise 30. Asked again every
+        // ~5 s as well: the swapchain (re)creation sets a swap interval, which withdraws the 120 Hz request.
+        static int s_appliedCap = -1;
+        static unsigned s_reapply = 0;
+        const int cap = getSettings().video.maxFrameRate.getValue();
+        static int s_appliedDocked = -1;
+        const int dockedNow = appletGetOperationMode() == AppletOperationMode_Console ? 1 : 0;
+        if (want != s_applied || cap != s_appliedCap || dockedNow != s_appliedDocked || ++s_reapply >= 300) {
+            s_appliedDocked = dockedNow;
+            const bool logIt = want != s_applied || cap != s_appliedCap;
+            s_reapply = 0;
+            s_applied = want;
+            s_appliedCap = cap;
+            u32 at120 = 30, at60 = 30;
+            if (want != 2) {
+                at120 = cap >= 120 ? 0u : static_cast<u32>(std::max(cap, 30));
+                at60 = cap >= 60 ? 0u : static_cast<u32>(std::max(cap, 30));
+            }
+            // docked with the 4K picture (COS_DK_DOCKED_HEIGHT=1440/2160 in deko3d.ini): no 120 Hz request, as
+            // 120 Hz puts the TV in 1080p and the 4K image would be cropped; 60 fps at most then
+            {
+                const char* e = getenv("COS_DK_DOCKED_HEIGHT");
+                const bool big = e && atoi(e) > 1080 && appletGetOperationMode() == AppletOperationMode_Console;
+                if (big) {
+                    at120 = at120 == 0 || at120 > 60 ? 60u : at120;
+                    at60 = at60 == 0 || at60 > 60 ? 0u : at60;
+                }
+            }
+            const Result rc = nwindowSetFrameRates(nwindowGetDefault(), at120, at60, true);
+            if (logIt) {
+                Log.warn("present rate: {} fps at 120 Hz, {} fps at 60 Hz, VRR allowed (cap {}{}): rc 0x{:x}",
+                    at120 ? std::to_string(at120) : std::string("every refresh"),
+                    at60 ? std::to_string(at60) : std::string("every refresh"), cap,
+                    want == 2 ? ", not interpolating" : "", static_cast<unsigned>(rc));
+            }
+        }
+        if (false) {
+            const Result rc = 0;
+#else
         if (want != s_applied) {
             s_applied = want;
             const Result rc = nwindowSetSwapInterval(nwindowGetDefault(), want);
+#endif
             Log.warn("swap_interval {}{}: nwindowSetSwapInterval rc 0x{:x}{}", want,
                 g_lab.swapInterval == 3 ? " (adaptive, perf-lab.ini)"
                 : g_lab.swapInterval != 0 ? " (perf-lab.ini)"

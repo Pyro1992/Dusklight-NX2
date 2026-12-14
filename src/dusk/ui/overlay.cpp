@@ -1,5 +1,7 @@
 #include "overlay.hpp"
 
+#include "dusk/perf_overlay.hpp"
+
 #include "controller_config.hpp"
 #include "popover.hpp"
 #include "window.hpp"
@@ -45,6 +47,7 @@ const Rml::String kDocumentSource = R"RML(
 </head>
 <body>
     <fps id="fps" />
+    <perf id="perf" />
     <bench-status id="bench-status" />
     <pipeline-progress id="pipeline-progress">
         <status>
@@ -241,6 +244,7 @@ static std::string FormatElapsedTime(OSTime ticksElapsed) {
 
 Overlay::Overlay() : Document(kDocumentSource, true, DocumentScope::Overlay) {
     mFpsCounter = mDocument->GetElementById("fps");
+    mPerf = mDocument->GetElementById("perf");
     mPipelineProgress = mDocument->GetElementById("pipeline-progress");
     mPipelineProgressLabel = mDocument->GetElementById("pipeline-progress-label");
     mPipelineProgressBar = mDocument->GetElementById("pipeline-progress-bar");
@@ -270,6 +274,36 @@ Overlay::Overlay() : Document(kDocumentSource, true, DocumentScope::Overlay) {
     });
 }
 
+void Overlay::update_perf_overlay() {
+    if (mPerf == nullptr) {
+        return;
+    }
+    const int level = getSettings().video.perfOverlay.getValue();
+    if (level <= dusk::perf_overlay::kOff || getSettings().game.recordingMode) {
+        mPerf->RemoveAttribute("open");
+        mPerfLastUpdate = 0;
+        return;
+    }
+    int corner = getSettings().video.perfOverlayCorner.getValue();
+    if (corner < 0 || corner >= static_cast<int>(kFpsCorners.size())) {
+        corner = 0;
+    }
+    mPerf->SetAttribute("open", "");
+    mPerf->SetAttribute("corner", kFpsCorners[corner]);
+    const Uint64 freq = SDL_GetPerformanceFrequency();
+    const Uint64 now = SDL_GetPerformanceCounter();
+    if (freq != 0 && mPerfLastUpdate != 0 &&
+        static_cast<double>(now - mPerfLastUpdate) < 0.5 * static_cast<double>(freq))
+    {
+        return;
+    }
+    mPerfLastUpdate = now;
+    const bool fpsHere = level >= dusk::perf_overlay::kFull ||
+                         (getSettings().video.enableFpsOverlay.getValue() &&
+                          getSettings().video.fpsOverlayCorner.getValue() == corner);
+    set_text_content(mPerf, dusk::perf_overlay::text(level, fpsHere));
+}
+
 void Overlay::show() {
     if (mDocument != nullptr) {
         mDocument->Show(Rml::ModalFlag::None, Rml::FocusFlag::None, Rml::ScrollFlag::None);
@@ -291,8 +325,12 @@ void Overlay::update() {
         const bool drawnOnCompanion =
             cornerIdx == dusk::kFpsCornerCompanion && dusk::dualscreen::hudOnCompanion();
         // V1: Recording Mode (Interface > Game) is a clean picture -- no counter either.
+        // (switch2) the performance overlay in the same corner (or at its full level) shows the FPS itself
+        const int perfLevel = getSettings().video.perfOverlay.getValue();
+        const bool perfHasFps = perfLevel >= dusk::perf_overlay::kFull ||
+                                (perfLevel > 0 && getSettings().video.perfOverlayCorner.getValue() == cornerIdx);
         if (getSettings().video.enableFpsOverlay.getValue() && !drawnOnCompanion &&
-            !getSettings().game.recordingMode)
+            !getSettings().game.recordingMode && !perfHasFps)
         {
             const int idx = cornerIdx >= 0 && cornerIdx < static_cast<int>(kFpsCorners.size())
                 ? cornerIdx : 0;
@@ -330,6 +368,8 @@ void Overlay::update() {
             mFpsLastUpdate = 0;
         }
     }
+
+    update_perf_overlay();
 
     update_pipeline_progress();
 

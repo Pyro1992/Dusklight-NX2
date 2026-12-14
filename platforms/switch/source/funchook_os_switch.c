@@ -31,6 +31,7 @@
 
 #include "funchook_internal.h"
 #include "code_arena.h"
+#include "kaihen_code_switch2.h"
 
 const size_t page_size = 0x1000;
 
@@ -50,11 +51,19 @@ static int hooks_permitted(funchook_t *funchook)
 
     if (!checked) {
         checked = 1;
+#if defined(__SWITCH2__)
+        permitted = s2_code_available();  /* Switch 2: RO maps the code (kaiHEN) */
+#else
         permitted = envIsSyscallHinted(0x4B) && envIsSyscallHinted(0x4C);
+#endif
     }
     if (!permitted && funchook != NULL) {
         funchook_set_error_message(funchook,
+#if defined(__SWITCH2__)
+            "kaiHEN's RO does not answer (start Dusklight from kaiHEN's homebrew menu)");
+#else
             "this launcher does not permit code memory (svc 0x4B/0x4C)");
+#endif
     }
     return permitted;
 }
@@ -130,6 +139,86 @@ static void op_free_backing(void *ctx, void *backing, size_t size)
     free(backing);
 }
 
+#if defined(__SWITCH2__)
+/* Switch 2 (kaiHEN): RO maps an arena's backing R-X near the hooked code (MapJitCode) and keeps
+ * a writable alias of it (MapJitAlias). The process has no writable view of its own: the
+ * "writable view" is a shadow copy in the heap, which always holds what the executable view
+ * holds; unmapping it publishes the whole arena through RO (PublishJitAlias), which cleans the
+ * data cache, and code_arena.c then invalidates the instruction cache, as it does on the Switch. */
+typedef struct {
+    int used;
+    void *backing;
+    size_t size;
+    uintptr_t rx;
+} s2_arena;
+static s2_arena s_s2[CODE_ARENA_MAX + 1];
+
+typedef struct {
+    int shadow;     /* 1: heap shadow (reserve_any), 0: address-space reservation (reserve_near) */
+    void *pointer;  /* the shadow, or the VirtmemReservation */
+} s2_token;
+
+static uint32_t op_create(void *ctx, void *backing, size_t size, uint32_t *handle)
+{
+    (void)ctx;
+    for (uint32_t i = 1; i <= CODE_ARENA_MAX; i++) {
+        if (!s_s2[i].used) {
+            s_s2[i] = (s2_arena){1, backing, size, 0};
+            *handle = i;
+            return 0;
+        }
+    }
+    return MAKERESULT(Module_Libnx, LibnxError_OutOfMemory);
+}
+
+static uint32_t op_close(void *ctx, uint32_t handle)
+{
+    (void)ctx;
+    if (handle == 0 || handle > CODE_ARENA_MAX) return MAKERESULT(Module_Libnx, LibnxError_BadInput);
+    s_s2[handle].used = 0;
+    return 0;
+}
+
+static uint32_t op_map_rw(void *ctx, uint32_t handle, uintptr_t addr, size_t size)
+{
+    (void)ctx; (void)handle; (void)addr; (void)size;
+    return 0;  /* the shadow is always there and up to date */
+}
+
+static uint32_t op_unmap_rw(void *ctx, uint32_t handle, uintptr_t addr, size_t size)
+{
+    (void)ctx;
+    if (handle == 0 || handle > CODE_ARENA_MAX || s_s2[handle].rx == 0) return MAKERESULT(Module_Libnx, LibnxError_BadInput);
+    armDCacheFlush((void *)addr, size);
+    return s2_publish_jit(s_s2[handle].rx, s_s2[handle].size, 0, (const void *)addr, size);
+}
+
+static uint32_t op_map_rx(void *ctx, uint32_t handle, uintptr_t addr, size_t size)
+{
+    (void)ctx;
+    if (handle == 0 || handle > CODE_ARENA_MAX) return MAKERESULT(Module_Libnx, LibnxError_BadInput);
+    armDCacheFlush(s_s2[handle].backing, size);
+    uint32_t rc = s2_map_jit_code(addr, s_s2[handle].backing, size);
+    if (rc != 0) return rc;
+    rc = s2_map_jit_alias(addr, size);
+    if (rc != 0) {
+        s2_unmap_jit_code(addr, s_s2[handle].backing, size);
+        return rc;
+    }
+    s_s2[handle].rx = addr;
+    armICacheInvalidate((void *)addr, size);
+    return 0;
+}
+
+static uint32_t op_unmap_rx(void *ctx, uint32_t handle, uintptr_t addr, size_t size)
+{
+    (void)ctx;
+    if (handle == 0 || handle > CODE_ARENA_MAX) return MAKERESULT(Module_Libnx, LibnxError_BadInput);
+    const uint32_t rc = s2_unmap_jit_code(addr, s_s2[handle].backing, size);
+    if (rc == 0) s_s2[handle].rx = 0;
+    return rc;
+}
+#else
 static uint32_t op_create(void *ctx, void *backing, size_t size, uint32_t *handle)
 {
     (void)ctx;
@@ -168,6 +257,8 @@ static uint32_t op_unmap_rx(void *ctx, uint32_t handle, uintptr_t addr, size_t s
     (void)ctx;
     return svcControlCodeMemory(handle, CodeMapOperation_UnmapSlave, (void *)addr, size, Perm_None);
 }
+
+#endif
 
 /* Free address space in the code region, near a given function.
  *
@@ -234,13 +325,45 @@ static uintptr_t op_reserve_near(void *ctx, uintptr_t target, size_t size, void 
     void *addr = find_code_space_near((u64)target, size);
     VirtmemReservation *reservation = addr != NULL ? virtmemAddReservation(addr, size) : NULL;
     virtmemUnlock();
+#if defined(__SWITCH2__)
+    if (reservation == NULL) {
+        *token = NULL;
+        return 0;
+    }
+    s2_token *t = (s2_token *)malloc(sizeof *t);
+    if (t == NULL) {
+        virtmemLock();
+        virtmemRemoveReservation(reservation);
+        virtmemUnlock();
+        *token = NULL;
+        return 0;
+    }
+    *t = (s2_token){0, reservation};
+    *token = t;
+    return (uintptr_t)addr;
+#else
     *token = reservation;
     return reservation != NULL ? (uintptr_t)addr : 0;
+#endif
 }
 
 static uintptr_t op_reserve_any(void *ctx, size_t size, void **token)
 {
     (void)ctx;
+#if defined(__SWITCH2__)
+    /* the heap shadow of an arena (see op_map_rw) */
+    void *shadow = aligned_alloc(page_size, size);
+    s2_token *t = shadow != NULL ? (s2_token *)malloc(sizeof *t) : NULL;
+    if (t == NULL) {
+        free(shadow);
+        *token = NULL;
+        return 0;
+    }
+    memset(shadow, 0, size);
+    *t = (s2_token){1, shadow};
+    *token = t;
+    return (uintptr_t)shadow;
+#endif
     /* Nothing executes through the writable view, so anywhere libnx likes will do. */
     virtmemLock();
     void *addr = virtmemFindAslr(size, page_size);
@@ -253,6 +376,20 @@ static uintptr_t op_reserve_any(void *ctx, size_t size, void **token)
 static void op_release(void *ctx, void *token)
 {
     (void)ctx;
+#if defined(__SWITCH2__)
+    if (token != NULL) {
+        s2_token *t = (s2_token *)token;
+        if (t->shadow) {
+            free(t->pointer);
+        } else {
+            virtmemLock();
+            virtmemRemoveReservation((VirtmemReservation *)t->pointer);
+            virtmemUnlock();
+        }
+        free(t);
+    }
+    return;
+#endif
     if (token != NULL) {
         virtmemLock();
         virtmemRemoveReservation((VirtmemReservation *)token);

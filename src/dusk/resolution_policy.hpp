@@ -29,13 +29,24 @@ inline constexpr int kPolicyBalanced = 2;
 inline constexpr int kPolicyPerformance = 3;
 
 inline constexpr int kBaseRows = 528;  // 1x: the GameCube frame buffer
+#if defined(__SWITCH2__)
+// (switch2) the handheld panel is 1920x1080, the dock outputs up to 3840x2160
+inline constexpr int kMaxRowsHandheld = 1080;
+inline constexpr int kMaxRowsDocked = 2160;
+#else
 inline constexpr int kMaxRowsHandheld = 720;
 inline constexpr int kMaxRowsDocked = 1080;
+#endif
 inline constexpr int kMaxValue = ladder::kLastValue;
 
 // Values offered by the Switch carousel, in order. Index 0 is Auto.
+#if defined(__SWITCH2__)
+inline constexpr int kCarouselValues[] = {0, ladder::kFirstExact + 0, ladder::kFirstExact + 1, ladder::kFirstExact + 2,
+                                          ladder::kFirstExact + 3, ladder::kFirstExact + 4, ladder::kFirstExact + 5};
+#else
 inline constexpr int kCarouselValues[] = {0, ladder::kFirstExact + 0, ladder::kFirstExact + 1,
                                           ladder::kFirstExact + 2, ladder::kFirstExact + 3};
+#endif
 inline constexpr int kCarouselCount = static_cast<int>(sizeof(kCarouselValues) / sizeof(kCarouselValues[0]));
 
 // post-rc12: whether the renderer in use is deko3d (switch_display.cpp sets it every frame from aurora_get_backend()).
@@ -56,6 +67,20 @@ constexpr int max_rows(Mode mode) {
 // (shadows x4, DoF Dusk), so one interpolated frame fits under the Capped 60 floor (45 FPS, 22 ms). With Dawn/NVK there
 // is no such measurement and its render worker costs 3-5x as much per draw: 540 as before. Flip and docked unchanged.
 constexpr int policy_rows(int policy, Mode mode, bool deko3d = g_deko3dRenderer) {
+#if defined(__SWITCH2__)
+    // (switch2) Auto: 900 rows handheld and 1080 docked (the 120 Hz TV mode), so 120 fps holds; 1080 / 2160 are offered in the carousel
+    (void)deko3d;
+    switch (sanitize_policy(policy)) {
+    case kPolicyQuality:
+        return mode == Mode::Docked ? 1080 : (mode == Mode::Flip ? 720 : 1080);
+    case kPolicyBalanced:
+        return mode == Mode::Docked ? 1080 : (mode == Mode::Flip ? 720 : 900);
+    case kPolicyPerformance:
+        return mode == Mode::Docked ? 900 : (mode == Mode::Flip ? 540 : 720);
+    default:
+        return mode == Mode::Docked ? 1080 : (mode == Mode::Flip ? 720 : 900);
+    }
+#endif
     switch (sanitize_policy(policy)) {
     case kPolicyQuality:
         return mode == Mode::Docked ? 900 : (mode == Mode::Flip ? 540 : 720);

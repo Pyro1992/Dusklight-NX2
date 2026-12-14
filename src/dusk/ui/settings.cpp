@@ -938,6 +938,60 @@ SettingsWindow::SettingsWindow(bool prelaunch) : mPrelaunch(prelaunch) {
                 pane.add_rml(
                     "<br/>Display the current framerate in a corner of the screen while playing.");
             });
+        // (switch2) the performance overlay (perf_overlay.hpp): its own switch, apart from the FPS counter
+        leftPane.register_control(
+            leftPane.add_select_button({
+                .key = "Performance Overlay",
+                .getValue =
+                    [] {
+                        const int level = getSettings().video.perfOverlay.getValue();
+                        if (level <= 0) {
+                            return Rml::String{"Off"};
+                        }
+                        int idx = getSettings().video.perfOverlayCorner.getValue();
+                        if (idx < 0 || idx > 3) {
+                            idx = 0;
+                        }
+                        return Rml::String{fmt::format("{}, {}", level >= 2 ? "Full" : "Display Info",
+                                                       kFpsOverlayCornerNames[idx])};
+                    },
+                .isModified = [] { return getSettings().video.perfOverlay.getValue() != 0; },
+            }),
+            rightPane, [](Pane& pane) {
+                pane.add_button({
+                                    .text = "Off",
+                                    .isSelected = [] { return getSettings().video.perfOverlay.getValue() <= 0; },
+                                })
+                    .on_pressed([] {
+                        mDoAud_seStartMenu(kSoundItemChange);
+                        getSettings().video.perfOverlay.setValue(0);
+                        config::save();
+                    });
+                for (int level = 1; level <= 2; ++level) {
+                    for (int i = 0; i < 4; ++i) {
+                        pane.add_button(
+                                {
+                                    .text = fmt::format("{}, {}", level == 2 ? "Full" : "Display Info",
+                                                        kFpsOverlayCornerNames[i]),
+                                    .isSelected =
+                                        [level, i] {
+                                            return getSettings().video.perfOverlay.getValue() == level &&
+                                                   getSettings().video.perfOverlayCorner.getValue() == i;
+                                        },
+                                })
+                            .on_pressed([level, i] {
+                                mDoAud_seStartMenu(kSoundItemChange);
+                                getSettings().video.perfOverlay.setValue(level);
+                                getSettings().video.perfOverlayCorner.setValue(i);
+                                config::save();
+                            });
+                    }
+                }
+                pane.add_rml("<br/>Display Info: TV or handheld, refresh rate and VRR, the game's render "
+                             "resolution and the output resolution.<br/>Full: also FPS and frame time, CPU, GPU "
+                             "and RAM clocks, temperatures, fan, battery and memory. Values the console does "
+                             "not report show n/a.");
+            });
         #ifndef __SWITCH__
         config_bool_select(leftPane, rightPane, getSettings().video.rememberWindowSize,
             {

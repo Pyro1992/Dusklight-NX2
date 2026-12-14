@@ -86,6 +86,7 @@ add_library(dusk_switch_runtime STATIC
   ${_sw_src}/switch_vulkan.cpp
   ${_sw_src}/aleks2_elf_stubs.c
   ${_sw_src}/own_process_handle.c
+  ${_sw_src}/kaihen_code_switch2.c
   ${_sw_src}/switch_netdb.cpp
   ${_sw_src}/switch_sockets.cpp
   ${_sw_src}/switch_abort.cpp
@@ -275,7 +276,7 @@ endif()
 # validator and the game cannot disagree about what an image is. source/disc_scan.cpp
 # (H34) lists the images the console's disc selector offers, through that same header.
 if(NOT TARGET aurora_dvd)
-  set(_portlibs_roots "$ENV{DEVKITPRO}/portlibs/switch" /opt/devkitpro/portlibs/switch)
+  set(_portlibs_roots ${DUSK_EXTRA_PORTLIBS} "$ENV{DEVKITPRO}/portlibs/switch" /opt/devkitpro/portlibs/switch)
   set(_codec_libs "")
   set(_codec_missing "")
   foreach(_codec IN ITEMS z zstd bz2 lzma)
@@ -445,10 +446,16 @@ foreach(_pkg IN LISTS ALEKS2_BUNDLED_MOD_PACKAGES)
 endforeach()
 
 # The NACP's author field is what Home shows under the title. 56 bytes.
+set(_dusk_nacp_name "Dusklight")
+set(_dusk_nacp_author "Twilit Realm, Alexgg1014")
+if(NINTENDO_SWITCH2)
+  set(_dusk_nacp_name "Zelda: Twilight Princess")
+  set(_dusk_nacp_author "Pyro1992")
+endif()
 nx_generate_nacp(
   OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/dusklight.nacp"
-  NAME "Dusklight"
-  AUTHOR "Twilit Realm, Alexgg1014"
+  NAME "${_dusk_nacp_name}"
+  AUTHOR "${_dusk_nacp_author}"
   VERSION "${DUSK_NACP_VERSION}")  # 1.0.0-beta.1, or the numeric 1.0.0.0: never 0.0.0.0 (cmake/DuskAppVersion.cmake)
 nx_create_nro(dusklight
   OUTPUT dusklight.nro

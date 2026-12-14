@@ -20,6 +20,9 @@ private:
     void update_pipeline_progress();
 
     Rml::Element* mFpsCounter = nullptr;
+    Rml::Element* mPerf = nullptr;  // (switch2) perf_overlay.hpp
+    Uint64 mPerfLastUpdate = 0;
+    void update_perf_overlay();
     Rml::Element* mPipelineProgress = nullptr;
     Rml::Element* mPipelineProgressLabel = nullptr;
     Rml::Element* mPipelineProgressBar = nullptr;

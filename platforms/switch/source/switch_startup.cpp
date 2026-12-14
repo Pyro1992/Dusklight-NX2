@@ -292,10 +292,13 @@ void debug_print(std::string_view line) {
 }
 
 bool begin_session() {
+#if !defined(__SWITCH2__)
+  // Switch 2 (kaiHEN): homebrew started from the HOME menu or hbmenu has the memory it needs.
   if (appletGetAppletType() != AppletType_Application) {
     explain_title_takeover();
     return false;
   }
+#endif
 
   // The main thread stays on core 0; the game's own worker threads are placed on
   // the other cores as they start.

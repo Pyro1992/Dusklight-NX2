@@ -35,6 +35,7 @@
 
 #include "funchook_internal.h"
 #include "own_process_handle.h"
+#include "kaihen_code_switch2.h"
 
 /* Room for the two instructions funchook writes over an arm64 entry, with
  * margin. A patch bigger than this is not something this was designed for. */
@@ -64,6 +65,21 @@ int commit_code_patch(void *target, const void *expected, const void *replacemen
         size > MAX_PATCH_SIZE) {
         return -1;
     }
+#if defined(__SWITCH2__)
+    /* Switch 2 (kaiHEN): RO writes into our own code (KaihenRoCommand_WriteCode), comparing the
+     * expected bytes first; nothing is written when they differ. */
+    {
+        if (memcmp(target, expected, size) != 0) {
+            return -4;
+        }
+        const uint32_t rc = s2_write_code(target, expected, replacement, size);
+        if (rc != 0) {
+            return rc == 0x35c ? -4 : (int)rc;  /* KAIHEN_RESULT_CODE_MISMATCH */
+        }
+        armICacheInvalidate(target, size);
+        return 0;
+    }
+#endif
     if (!mapping_permitted()) {
         return -2;
     }

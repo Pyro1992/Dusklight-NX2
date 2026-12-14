@@ -22,6 +22,7 @@
 #include <switch.h>
 
 #include "own_process_handle.h"
+#include "kaihen_code_switch2.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -60,6 +61,13 @@ std::string hex(uint32_t rc) {
 }  // namespace
 
 std::optional<std::string> unavailable_reason() {
+#if defined(__SWITCH2__)
+    // Switch 2: RO maps the image (kaiHEN's MapJitImage); no syscall of our own is needed.
+    if (!s2_code_available()) {
+        return "kaiHEN's RO does not answer (start Dusklight from kaiHEN's homebrew menu)";
+    }
+    return std::nullopt;
+#endif
     if (!envIsSyscallHinted(0x77)) {
         return "the launcher does not permit svcMapProcessCodeMemory";
     }
@@ -106,6 +114,36 @@ bool CodeMemory::reserve(uint64_t size, uint64_t align, uint8_t*& staging, uint6
 }
 
 bool CodeMemory::publish(const std::vector<mods::elf::Protection>& ranges, std::string& error) {
+#if defined(__SWITCH2__)
+    {
+        armDCacheFlush(m_heap, m_size);
+        if (s_mappingCount >= kMaxMappings) {
+            error = "too many mod images mapped";
+            return false;
+        }
+        std::vector<mods::elf::Protection> sorted(ranges);
+        std::sort(sorted.begin(), sorted.end(), [](const auto& a, const auto& b) { return a.offset < b.offset; });
+        std::vector<s2_image_range> out;
+        for (const auto& r : sorted) {
+            const uint32_t p = horizon_perm(r.perm);
+            const uint32_t perm = (p & Perm_X) ? Perm_Rx : (p & Perm_W) ? Perm_Rw : Perm_R;
+            if (perm == Perm_R) continue;  // pages no range covers are R
+            out.push_back({r.offset, r.size, perm});
+        }
+        const uint32_t rc = s2_map_jit_image(m_code, m_heap, m_size, out.data(), out.size());
+        if (rc != 0) {
+            error = "kaiHEN MapJitImage failed: " + hex(rc);
+            return false;
+        }
+        s_mappings[s_mappingCount++] = {m_code, reinterpret_cast<uint64_t>(m_heap), m_size};
+        for (const auto& r : ranges) {
+            if (r.perm & mods::elf::kPermX) {
+                armICacheInvalidate(reinterpret_cast<void*>(m_code + r.offset), r.size);
+            }
+        }
+        return true;
+    }
+#endif
     const Handle self = aleks2_own_process_handle();
     armDCacheFlush(m_heap, m_size);
     if (s_mappingCount >= kMaxMappings) {
@@ -144,7 +182,12 @@ extern "C" int aleks2_release_mod_images(int* released, uint32_t* lastRc) {
     int failures = 0;
     for (int i = s_mappingCount - 1; i >= 0; --i) {
         const Mapping& m = s_mappings[i];
+#if defined(__SWITCH2__)
+        (void)self;
+        const Result rc = s2_unmap_jit_code(m.code, reinterpret_cast<void*>(m.heap), m.size);
+#else
         const Result rc = svcUnmapProcessCodeMemory(self, m.code, m.heap, m.size);
+#endif
         if (R_FAILED(rc)) {
             ++failures;
             *lastRc = rc;

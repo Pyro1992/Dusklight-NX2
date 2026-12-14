@@ -1,4 +1,102 @@
 <div align="center">
+  <h1>Dusklight NX2 — Zelda: Twilight Princess for Switch 2</h1>
+
+  <p><b>A native Nintendo Switch 2 build of <a href="https://github.com/Alexgg1014/The-Legend-of-Zelda-Twilight-Princess-Alek-s-Ultimate-NX-Edition">Alek's Ultimate NX Edition</a></b>
+  (Dusklight on the Switch), ported to libounce / drako3d by <a href="https://github.com/Pyro1992">Pyro1992</a></p>
+</div>
+
+> [!IMPORTANT]
+> **Fan project. Not affiliated with Nintendo, Twilit Realm or Alexgg1014. Requires your own copy of the game.**
+> No game data is included. Please report Switch 2 problems here, not to Alex or the Dusklight team.
+
+## What this fork is
+
+Alek's Ultimate NX Edition is the most complete Switch 1 port of Dusklight (deko3d renderer, motion controls,
+mod loader, RVZ/WIA images, and more). This fork builds the same game for the **Switch 2 running homebrew through
+kaiHEN**, with the Switch 2 toolchain (libounce, drako3d, uam2) instead of libnx and deko3d, and runs it at
+**up to 120 fps / 120 Hz with VRR**.
+
+Status: boots and plays in handheld and docked. Tested on one console; expect rough edges.
+
+### Switch 2 changes
+
+**Build**
+- `switch2-release` preset and toolchain file (`platforms/switch/cmake/Switch2Ounce.cmake`): libounce instead of
+  libnx, the `portlibs/switch2` libraries, `__SWITCH2__` / `DUSK_SWITCH2` / `NINTENDO_SWITCH2` defined, Cortex-A78C.
+- App name *Zelda: Twilight Princess*, author *Pyro1992* (NACP), so it does not collide with the Switch 1 build.
+
+**Renderer (deko3d → drako3d)** — in the [`extern/aurora`](https://github.com/Pyro1992/aurora-aleks-nx/tree/switch2) submodule, branch `switch2`
+- drako3d (libounce) through a `deko3d.h` shim; same API, Switch 2 GPU.
+- Shaders: Tint's GLSL → glslang (Vulkan rules) → SPIR-V → `uam2rt` at run time; `gl_PointSize` writes dropped
+  (NAK refuses them), `gl_VertexID`/`gl_InstanceID` mapped to the Vulkan names.
+- **Immediates uniform buffer moved from slot 15 to 14**: drako3d puts uniform buffer *N* in hardware constant buffer
+  *N + 3*, and the GPU has 0–17; slot 15 faulted the GPU on the first game draw.
+- Command memory is GPU-uncached (needed on Switch 2, as in OunceWakerHD).
+- A complete Switch 2 shader cache ships in the NRO (`platforms/switch2/initial_dksh_cache_switch2.bin`: 3288 shaders,
+  58 fixed shaders for EFB copies, conversions, clears and the present resample), so there is no shader compiling
+  in play. Rebuilt with `platforms/switch2/tools/dksh_host` (see below).
+- GPU timers and CPU tick conversion for the Switch 2's 31.25 MHz counter.
+- drako3d's GPU fault reports logged in full; `COS_DK_SYNC=N` (in `sdmc:/switch/dusklight/deko3d.ini`) waits on every
+  GPU operation for the first *N* frames and names the one that faults.
+
+**Display**
+- **120 Hz and VRR** through `nwindowSetFrameRates`; the frame-rate presets cap at 120 instead of 60.
+- Handheld: 1920×1080 output, render resolution up to 1080p.
+- Docked: 1920×1080 output, the TV's 120 Hz mode. `COS_DK_DOCKED_HEIGHT=2160` (or `1440`) in `deko3d.ini` gives a
+  4K picture instead, capped at 60 Hz (120 Hz would switch the TV to 1080p and crop it). Experimental.
+- Auto resolution: 900p handheld, 1080p docked; 540p to 2160p can be chosen by hand.
+
+**Performance overlay** (*Settings → Video → Display → Performance Overlay*), separate from the FPS counter
+- *Display Info*: TV/handheld, refresh rate and VRR, render and output resolution.
+- *Full*: also FPS and frame time, CPU/GPU/RAM clocks, SoC and board temperature, fan, battery, memory.
+  Values the console does not report show *n/a*.
+
+**Native mods on kaiHEN**
+- The ELF mod loader and hooks use kaiHEN's code-memory commands (`MapJitCode`, `MapJitAlias`, `PublishJitAlias`,
+  `MapJitImage`, `WriteCode`) instead of the Switch 1 process-memory SVCs (`platforms/switch/source/kaihen_code_switch2.c`).
+- Cosmetics and Luau are built in.
+- No title-takeover check at start: launch from the kaiHEN hbmenu.
+
+### Install
+
+1. Copy `dusklight.nro` to `sdmc:/switch/dusklight/`.
+2. Put your disc image (ISO, RVZ, WIA) in `sdmc:/switch/dusklight/` and start it from the hbmenu.
+
+Logs: `sdmc:/switch/dusklight/cache/logs/`. The Switch 1 build and this one share the folder and its saves.
+
+### Build
+
+Needs devkitPro with **libounce** and `portlibs/switch2` (drako3d, uam2rt, OunceVK), plus:
+- liblzma for devkitA64 (any prefix, given as `DUSK_EXTRA_PORTLIBS`; the preset expects `../deps/prefix`);
+- [SwitchWaker](https://github.com/centollOS/SwitchWaker) checked out next to the repository as `../switchwaker` (as Alex's build).
+
+```sh
+git clone --recursive https://github.com/Pyro1992/Dusklight-NX2.git
+cd Dusklight-NX2
+export DEVKITPRO=/opt/devkitpro
+cmake --preset switch2-release
+ninja -C build/switch2-release
+# -> build/switch2-release/platforms/switch/dusklight.nro
+```
+
+The shader cache only needs rebuilding when the shader translation changes:
+`platforms/switch2/tools/dksh_host` builds the host tool `dksh_cache` against this Aurora, and
+`dksh_cache build <pipeline_cache.db> <out.bin> --fixed <dir>` writes it (the pipeline list is
+`platforms/switch/romfs/initial_pipeline_cache.db.zst`, unpacked; the fixed shaders come from `fixed_wgsl.py`).
+
+### Credits
+
+- [Alexgg1014](https://github.com/Alexgg1014) — Alek's Ultimate NX Edition, which this is built on.
+- [Twilit Realm](https://github.com/TwilitRealm/dusklight) — Dusklight; [zeldaret](https://github.com/zeldaret/tp) — the decompilation.
+- [PalindromicBreadLoaf / OunceWakerHD](https://github.com/PalindromicBreadLoaf/OunceWakerHD) — the drako3d groundwork this followed.
+- [wowilookgood/dusklight](https://github.com/wowilookgood/dusklight) — the first Switch 2 Dusklight port.
+- libounce, drako3d, uam2 and kaiHEN by their authors.
+
+---
+
+*The original README of Alek's Ultimate NX Edition follows.*
+
+<div align="center">
   <img src="docs/images/switch-beta/cover.jpg" alt="The Legend of Zelda: Twilight Princess — Dusklight, Alek's Ultimate" width="420">
 
   <h1>Dusklight — Alek's Ultimate NX Edition</h1>

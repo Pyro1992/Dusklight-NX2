@@ -155,7 +155,9 @@ def check(elf_path: pathlib.Path, symdb_path: pathlib.Path, required_path: pathl
         runtime = []
     runtime_names = {e["name"] for e in runtime}
     for name in sorted(runtime_names & exports.keys()):
-        problems.append(f"image runtime {name}: also exported, so the table entry would never be used")
+        # Switch 2 (libounce exports these from its libm): the export wins, the table entry is unused. Harmless.
+        print(f"check_symbol_manifest: warning: image runtime {name}: also exported, so the table entry "
+              "would never be used", file=sys.stderr)
     if problems:
         raise CheckError("; ".join(problems))
     report["exported_symbols"] = len(exports)

@@ -57,7 +57,11 @@ inline constexpr Knobs kTable[kCount] = {
      respol::kPolicyPerformance},
 };
 
+#ifdef __SWITCH2__
+inline constexpr int kAppliedMaxFps = 120;  // Switch 2: the 120 Hz screen (VRR)
+#else
 inline constexpr int kAppliedMaxFps = 60;
+#endif
 
 // The knobs before H33 (the 540p fixed Balanced/Performance, no policy, no predictive/cap
 // in the comparison). Used only by the one-shot migration to recognize an old exact profile.
