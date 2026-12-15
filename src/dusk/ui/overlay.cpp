@@ -563,7 +563,9 @@ void Overlay::update() {
     const auto isOpen = [](const Rml::Element* element) {
         return element != nullptr && element->HasAttribute("open");
     };
-    const bool anythingOpen = isOpen(mFpsCounter) || isOpen(mPipelineProgress) ||
+    // (switch2) the performance overlay (mPerf) is part of this document too: with only it open, the document has to
+    // stay shown (1.2.0 hid it after 1 s, the panel showing for a moment and then never again)
+    const bool anythingOpen = isOpen(mFpsCounter) || isOpen(mPerf) || isOpen(mPipelineProgress) ||
                               isOpen(mDocument->GetElementById("bench-status")) || isOpen(mSpeedrunTimer) ||
                               isOpen(mModsDisplay) || mControllerWarning != nullptr || mMenuNotification != nullptr ||
                               mCurrentToast != nullptr || !toasts.empty();
@@ -584,7 +586,9 @@ void Overlay::update() {
     // picture: it may stand for this frame, which then ends asynchronously (aurora_rmlui_set_layer_reusable). Their
     // shape (open elements, corner, offset) must have held 0.6 s, longer than a fade (0.5 s at most, overlay.rcss), and
     // the label not changed this frame (it changes at most twice a second): those frames record a new layer.
-    const bool passiveOnly = !isOpen(mPipelineProgress) && !isOpen(mDocument->GetElementById("bench-status")) &&
+    // (switch2) not with the performance overlay open: its text changes twice a second and isn't tracked here, so a
+    // reused layer would show it frozen
+    const bool passiveOnly = !isOpen(mPerf) && !isOpen(mPipelineProgress) && !isOpen(mDocument->GetElementById("bench-status")) &&
                              !isOpen(mSpeedrunTimer) && mControllerWarning == nullptr && mMenuNotification == nullptr &&
                              mCurrentToast == nullptr && toasts.empty();
     std::string shape = fmt::format("{}{}{}|{}|{}", isOpen(mFpsCounter) ? 'f' : '-', isOpen(mModsDisplay) ? 'm' : '-',
