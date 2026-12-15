@@ -107,7 +107,7 @@ The shader cache only needs rebuilding when the shader translation changes:
   <h1>Dusklight — Alek's Ultimate NX Edition</h1>
 
   <p><b>A free, unofficial Nintendo Switch port of <a href="https://github.com/TwilitRealm/dusklight">Dusklight</a></b><br>
-  by <a href="https://github.com/Alexgg1014">Alexgg1014</a> · version <code>1.1.6</code></p>
+  by <a href="https://github.com/Alexgg1014">Alexgg1014</a> · version <code>1.2.0</code></p>
 
   <p>
     <a href="https://github.com/Alexgg1014/The-Legend-of-Zelda-Twilight-Princess-Alek-s-Ultimate-NX-Edition/releases/latest"><b>Download</b></a>
@@ -316,6 +316,11 @@ this is meant to be sent upstream.
   comes from it.
 - **HayatoG**: the original Switch layer, `switch-nvk` and the SQLite VFS fix, used with permission.
 - **danfromtico**: Mesa for Horizon (`mesa-switch`), the Vulkan driver this port links, used with permission.
+
+**Contributors**
+- **[Kalemillion](https://github.com/Kalemillion)**: the 720p60 work in 1.2.0 (asynchronous end of frame, the mist at
+  quarter resolution, grass in vertex blocks, the fixed-grid frame limiter, the predictive interpolation fix) and the
+  extended Performance Tour, measured on a Switch OLED.
 
 **Texture packs and mods**
 - **Storm**, for Dusklight HD.
