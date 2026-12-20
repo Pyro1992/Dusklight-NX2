@@ -918,6 +918,8 @@
 {"damaged or incomplete", "beschädigt oder unvollständig"},
 {"deko3d (Experimental)", "deko3d (experimentell)"},
 {"deko3d (recommended)", "deko3d (empfohlen)"},
+{"drako3d (Experimental)", "drako3d (experimentell)"},
+{"drako3d (recommended)", "drako3d (empfohlen)"},
 {"deko3d: the console's own graphics API. Mods that draw with the gfx service need Vulkan: with such a mod enabled, Vulkan is used and a message says why. If deko3d fails to start twice, Vulkan is used from then on.", "deko3d: die eigene Grafik-API der Konsole. Mods, die über den gfx-Dienst zeichnen, brauchen Vulkan: Ist so eine Mod aktiv, wird Vulkan verwendet und eine Meldung nennt den Grund. Startet deko3d zweimal nicht, wird ab dann Vulkan verwendet."},
 {"file not found", "Datei nicht gefunden"},
 {"format not supported", "Format nicht unterstützt"},

@@ -289,7 +289,12 @@ std::string_view backend_name(AuroraBackend backend) {
     case BACKEND_NULL:
         return "Null";
     case BACKEND_DEKO3D:
+#if defined(__SWITCH2__)
+        // switch2: the deko3d renderer runs on drako3d (libounce's deko3d for the Switch 2's GPU)
+        return dusk::deko3d_policy::deko3d_default() ? "drako3d (recommended)" : "drako3d (Experimental)";
+#else
         return dusk::deko3d_policy::deko3d_default() ? "deko3d (recommended)" : "deko3d (Experimental)";
+#endif
     }
 }
 
