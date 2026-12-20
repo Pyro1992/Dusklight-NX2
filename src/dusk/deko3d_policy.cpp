@@ -100,11 +100,16 @@ std::string blocker(bool& fromMods) {
     if (!kDeko3dDrawsCompanion && getSettings().game.dualScreen.getValue()) {
         return "Dual Screen HUD is on (deko3d draws one screen with the normal layout)";
     }
+#ifndef __SWITCH2__
+    // (switch2: Vulkan (Dawn/NVK) is no way out for a mod here. Twilit Essentials 3.3.9 crashed the game on Vulkan as
+    // soon as it made its first buffers through the gfx service, while on deko3d it starts and plays; the graphics
+    // deko3d cannot draw yet are skipped. So a mod never moves this build to Vulkan; the player can still pick it.)
     if (const auto mods = read_needs_dawn(); !mods.empty()) {
         fromMods = true;
         return fmt::format("{} draw{} with the gfx service, which deko3d does not run yet", names_of(mods),
             mods.size() == 1 ? "s" : "");
     }
+#endif
     return {};
 }
 
@@ -217,6 +222,11 @@ void note_gfx_mod(std::string_view modId, std::string_view modName, const char* 
             return;  // already on the list (an earlier start)
         }
     }
+#ifdef __SWITCH2__
+    // switch2: no move to Vulkan (see blocker()); only say what is not drawn.
+    Log.warn("[{}] {} through the gfx service: not drawn with deko3d (this build stays on deko3d)", modId, what);
+    return;
+#endif
     std::error_code ec;
     std::filesystem::create_directories(std::filesystem::path{kNeedsDawnPath}.parent_path(), ec);
     std::ofstream out{kNeedsDawnPath, std::ios::app};
