@@ -503,7 +503,7 @@ if (DUSK_PLATFORM_SWITCH)
                     src/dusk/mods/loader/elf_tls_aarch64.S)
         endif ()
         list(APPEND DUSK_INTERNAL_FILES ${_aleks2_loader_files}
-                src/dusk/switch_elf_memory.cpp src/dusk/switch_native_loader.cpp)
+                src/dusk/switch_elf_memory.cpp src/dusk/switch_native_loader.cpp src/dusk/switch2_crash.cpp)
         if (ALEKS2_MOD_TLS)
             list(APPEND DUSK_INTERNAL_FILES src/dusk/switch_tls_selftest.cpp src/dusk/switch_net_selftest.cpp)
         endif ()
