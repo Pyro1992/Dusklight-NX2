@@ -5,6 +5,9 @@
 
 #include <fmt/format.h>
 
+#include <sys/stat.h>
+
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <exception>
@@ -101,6 +104,71 @@ bool matches(const fs::path& dir, const std::string& packageSha, const std::stri
     return files == expectedFiles;
 }
 
+// switch2: hashing a whole package costs ~2 s on every start for a big one (Twilit Essentials). The package's sha256
+// is kept next to its size, modification time and a hash of its first and last MiB; when those match, the recorded
+// sha256 is used. A package replaced in place with the same size and time still differs in its edges (zips put the
+// central directory at the end).
+std::string edges_sha(const fs::path& path, uint64_t size) {
+    std::FILE* f = std::fopen(path.string().c_str(), "rb");
+    if (f == nullptr) {
+        return {};
+    }
+    constexpr size_t kEdge = 1u << 20;
+    std::vector<uint8_t> buffer(kEdge);
+    hash::Sha256 sha;
+    bool ok = true;
+    const size_t head = std::fread(buffer.data(), 1, std::min<uint64_t>(kEdge, size), f);
+    sha.update({buffer.data(), head});
+    if (size > kEdge) {
+        const uint64_t tailAt = size > 2 * kEdge ? size - kEdge : kEdge;
+        ok = std::fseek(f, static_cast<long>(tailAt), SEEK_SET) == 0;
+        if (ok) {
+            const size_t tail = std::fread(buffer.data(), 1, size - tailAt, f);
+            sha.update({buffer.data(), tail});
+        }
+    }
+    std::fclose(f);
+    return ok ? sha.finish() : std::string{};
+}
+
+bool package_sha(const fs::path& root, std::string_view modId, const fs::path& package, std::string& hex,
+    uint64_t& size, bool& fromStamp) {
+    fromStamp = false;
+    struct stat st{};
+    const bool statted = ::stat(package.string().c_str(), &st) == 0;
+    const fs::path stampPath = root / utils::safe_filename(modId) / "package.stamp";
+    std::string edges;
+    if (statted) {
+        edges = edges_sha(package, static_cast<uint64_t>(st.st_size));
+        std::ifstream in{stampPath};
+        std::string format, name, edgeLine, shaLine;
+        unsigned long long stampSize = 0;
+        long long stampTime = 0;
+        if (in && std::getline(in, format) && format == "dusk-pkgstamp 1" && std::getline(in, name) &&
+            (in >> stampSize >> stampTime) && std::getline(in >> std::ws, edgeLine) && std::getline(in, shaLine) &&
+            name == package.string() && stampSize == static_cast<unsigned long long>(st.st_size) &&
+            stampTime == static_cast<long long>(st.st_mtime) && !edges.empty() && edgeLine == edges &&
+            shaLine.size() == 64)
+        {
+            hex = shaLine;
+            size = stampSize;
+            fromStamp = true;
+            return true;
+        }
+    }
+    if (!sha256_file(package, hex, size)) {
+        return false;
+    }
+    if (statted && !edges.empty()) {
+        std::error_code ec;
+        fs::create_directories(stampPath.parent_path(), ec);
+        const std::string text = fmt::format("dusk-pkgstamp 1\n{}\n{} {}\n{}\n{}\n", package.string(),
+            static_cast<unsigned long long>(st.st_size), static_cast<long long>(st.st_mtime), edges, hex);
+        write_whole_file(stampPath, {reinterpret_cast<const uint8_t*>(text.data()), text.size()});
+    }
+    return true;
+}
+
 }  // namespace
 
 Served serve(const fs::path& root, std::string_view modId, const fs::path& package, const std::string& platformPrefix,
@@ -127,7 +195,8 @@ Served serve(const fs::path& root, std::string_view modId, const fs::path& packa
     const auto since = [](Clock::time_point t) { return std::chrono::duration<double>(Clock::now() - t).count(); };
     std::string packageSha;
     uint64_t packageSize = 0;
-    if (!sha256_file(package, packageSha, packageSize)) {
+    bool fromStamp = false;
+    if (!package_sha(root, modId, package, packageSha, packageSize, fromStamp)) {
         return {{}, "lib cache: cannot read the package to hash it; extracting as before"};
     }
     const std::string key =
@@ -139,8 +208,8 @@ Served serve(const fs::path& root, std::string_view modId, const fs::path& packa
     if (fs::exists(dir, ec)) {
         if (matches(dir, packageSha, platformPrefix, entries.size())) {
             s_served.insert(dir);
-            return {dir, fmt::format("lib cache: hit, {} file(s) checked, not extracted (hash {:.2f} s, check {:.2f} s)",
-                             entries.size(), hashSeconds, since(start) - hashSeconds)};
+            return {dir, fmt::format("lib cache: hit, {} file(s) checked, not extracted (hash {:.2f} s{}, check {:.2f} s)",
+                             entries.size(), hashSeconds, fromStamp ? " from the stamp" : "", since(start) - hashSeconds)};
         }
         fs::remove_all(dir, ec);
         stale = "; the entry there did not match and was replaced";
@@ -213,7 +282,7 @@ size_t prune(const fs::path& root) {
             keys.push_back(entry.path());
         }
         for (const auto& key : keys) {
-            if (!s_served.contains(key)) {
+            if (!s_served.contains(key) && key.filename() != "package.stamp") {  // (the stamp: package_sha)
                 std::error_code rm;
                 fs::remove_all(key, rm);
                 ++removed;
