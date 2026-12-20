@@ -59,7 +59,7 @@ Status: boots and plays in handheld and docked. Tested on one console; expect ro
 **Native mods on kaiHEN**
 - The ELF mod loader and hooks use kaiHEN's code-memory commands (`MapJitCode`, `MapJitAlias`, `PublishJitAlias`,
   `MapJitImage`, `WriteCode`) instead of the Switch 1 process-memory SVCs (`platforms/switch/source/kaihen_code_switch2.c`).
-- Cosmetics and Luau are built in.
+- Cosmetics, Luau, Randomizer and Cloud Save are built in (Randomizer and Cloud Save are Alek's v1.2.0 packages). The Linux mod layers of Alek's release (dynamic TLS, glibc streams, sockets) are on, so catalog mods such as Twilit Essentials 3.3.9 load.
 - No title-takeover check at start: launch from the kaiHEN hbmenu.
 
 ### Install
