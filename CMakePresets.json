@@ -668,7 +668,16 @@
         "ALEKS2_DEKO3D_SWITCHWAKER_DIR": "${sourceDir}/../switchwaker",
         "ALEKS2_STATIC_MODS": "luau_runtime;cosmetics",
         "ALEKS2_BUILD_TAG": "switch2",
-        "ALEKS2_DKSH_CACHE": "${sourceDir}/platforms/switch2/initial_dksh_cache_switch2.bin"
+        "ALEKS2_MOD_TLS": {
+          "type": "BOOL",
+          "value": true
+        },
+        "ALEKS2_MOD_LINUX_STREAMS": {
+          "type": "BOOL",
+          "value": true
+        },
+        "ALEKS2_DKSH_CACHE": "${sourceDir}/platforms/switch2/initial_dksh_cache_switch2.bin",
+        "ALEKS2_BUNDLED_MOD_PACKAGES": "${sourceDir}/platforms/switch2/mods/randomizer.dusk;${sourceDir}/platforms/switch2/mods/dev.aleks2.cross_save.dusk"
       }
     }
   ],

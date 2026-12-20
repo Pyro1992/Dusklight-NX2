@@ -2,6 +2,7 @@
 #include "elf_image_runtime.h"
 
 #include <math.h>
+#include <strings.h>
 #include <unwind.h>
 
 #if defined(__aarch64__)
@@ -82,6 +83,9 @@ const struct Aleks2ImageRuntimeEntry aleks2_image_runtime[] = {
     /* H38: hidden like sqrt; Twilit Essentials 2.5.0 (switch-arm64) imports both. */
     {"fmod", (const void*)&fmod, "libm"},
     {"fmodf", (const void*)&fmodf, "libm"},
+    /* switch2: newlib's bcmp, in the image but not exported. Twilit Essentials 3.3.9 (linux-aarch64) imports it: the
+     * compiler turns memcmp(...) == 0 into bcmp. */
+    {"bcmp", (const void*)&bcmp, "libc"},
 };
 const size_t aleks2_image_runtime_count = sizeof aleks2_image_runtime / sizeof aleks2_image_runtime[0];
 
